@@ -88,6 +88,42 @@ def test_an_account_sees_its_own_history(client, member):
     assert body["total"] == len(body["entries"])
 
 
+def test_my_trail_can_be_filtered_by_action(client, member):
+    body = client.get(
+        "/api/v1/audit/me",
+        params={"action": AuditAction.LOGIN.value},
+        headers=_auth(member),
+    ).json()
+
+    assert body["total"] == 1
+    assert [e["action"] for e in body["entries"]] == [AuditAction.LOGIN.value]
+
+
+def test_my_trail_can_be_filtered_by_outcome(client, member):
+    client.post(
+        "/api/v1/auth/login", json={"email": EMAIL, "password": "wrong-password"}
+    )
+
+    failures = client.get(
+        "/api/v1/audit/me", params={"outcome": "failure"}, headers=_auth(member)
+    ).json()
+    successes = client.get(
+        "/api/v1/audit/me", params={"outcome": "success"}, headers=_auth(member)
+    ).json()
+
+    assert failures["total"] == 1
+    assert failures["entries"][0]["action"] == AuditAction.LOGIN_FAILED.value
+    assert successes["total"] == 2
+
+
+def test_my_trail_rejects_an_unknown_outcome(client, member):
+    response = client.get(
+        "/api/v1/audit/me", params={"outcome": "maybe"}, headers=_auth(member)
+    )
+
+    assert response.status_code == 422
+
+
 def test_the_trail_is_newest_first(client, member):
     body = client.get("/api/v1/audit/me", headers=_auth(member)).json()
 

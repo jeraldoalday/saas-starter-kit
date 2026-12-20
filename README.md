@@ -302,6 +302,10 @@ accounts.
 curl "https://api.example.com/api/v1/audit/me?limit=25" \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 
+# Only my refused sign-ins (`action` can be repeated).
+curl "https://api.example.com/api/v1/audit/me?outcome=failure&action=auth.login_failed" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
 # Every refused sign-in in the last day (admin).
 curl "https://api.example.com/api/v1/audit?outcome=failure&action=auth.login_failed&days=1" \
   -H "Authorization: Bearer $ADMIN_ACCESS_TOKEN"

@@ -39,6 +39,13 @@ router = APIRouter(prefix="/audit", tags=["audit"])
 def read_my_trail(
     limit: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(default=0, ge=0),
+    action: list[str] | None = Query(
+        default=None,
+        description="Restrict to these actions. Repeat the parameter to pass several.",
+    ),
+    outcome: AuditOutcome | None = Query(
+        default=None, description="Restrict to successes or to refusals."
+    ),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> AuditPage:
@@ -59,6 +66,10 @@ def read_my_trail(
     The floor is applied to the count as well as to the page. Paginating a
     window against a total for the whole table is how a listing ends up
     promising a page nine that returns nothing.
+
+    `action` and `outcome` narrow the trail the same way they do for the
+    administrator's search, so an owner can ask "show me only the refused
+    sign-ins". They narrow within the plan's window and never widen it.
     """
     history_days = entitlements_for(current_user).audit_history_days
     since = (
@@ -67,12 +78,16 @@ def read_my_trail(
         else None
     )
 
-    entries = list_entries(
-        db, user_id=current_user.id, since=since, limit=limit, offset=offset
-    )
+    filters = {
+        "user_id": current_user.id,
+        "actions": action,
+        "outcome": outcome.value if outcome is not None else None,
+        "since": since,
+    }
+    entries = list_entries(db, limit=limit, offset=offset, **filters)
     return AuditPage(
         entries=[AuditEntryRead.from_entry(entry) for entry in entries],
-        total=count_entries(db, user_id=current_user.id, since=since),
+        total=count_entries(db, **filters),
         limit=limit,
         offset=offset,
         history_days=history_days,
