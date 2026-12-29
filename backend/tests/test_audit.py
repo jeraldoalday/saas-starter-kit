@@ -6,10 +6,11 @@ trail, what is safe to show each of them, and which credential is enough.
 """
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.models.audit_log import AuditAction, AuditOutcome
+from app.models.audit_log import AuditAction, AuditLog, AuditOutcome
 from app.models.role import Role
 from app.models.user import User
 
@@ -114,6 +115,33 @@ def test_my_trail_can_be_filtered_by_outcome(client, member):
     assert failures["total"] == 1
     assert failures["entries"][0]["action"] == AuditAction.LOGIN_FAILED.value
     assert successes["total"] == 2
+
+
+def test_my_trail_can_be_limited_to_the_last_few_days(client, db_session, member):
+    old = (
+        db_session.query(AuditLog)
+        .filter(AuditLog.action == AuditAction.ACCOUNT_REGISTERED.value)
+        .one()
+    )
+    old.created_at = datetime.now(UTC) - timedelta(days=10)
+    db_session.commit()
+
+    everything = client.get("/api/v1/audit/me", headers=_auth(member)).json()
+    recent = client.get(
+        "/api/v1/audit/me", params={"days": 2}, headers=_auth(member)
+    ).json()
+
+    assert everything["total"] == 2
+    assert recent["total"] == 1
+    assert [e["action"] for e in recent["entries"]] == [AuditAction.LOGIN.value]
+
+
+def test_my_trail_rejects_an_out_of_range_days_window(client, member):
+    for days in (0, 366):
+        response = client.get(
+            "/api/v1/audit/me", params={"days": days}, headers=_auth(member)
+        )
+        assert response.status_code == 422
 
 
 def test_my_trail_rejects_an_unknown_outcome(client, member):

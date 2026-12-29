@@ -306,6 +306,10 @@ curl "https://api.example.com/api/v1/audit/me?limit=25" \
 curl "https://api.example.com/api/v1/audit/me?outcome=failure&action=auth.login_failed" \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 
+# Only the last week (`days` can narrow the window, never widen your plan's).
+curl "https://api.example.com/api/v1/audit/me?days=7" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
 # Every refused sign-in in the last day (admin).
 curl "https://api.example.com/api/v1/audit?outcome=failure&action=auth.login_failed&days=1" \
   -H "Authorization: Bearer $ADMIN_ACCESS_TOKEN"

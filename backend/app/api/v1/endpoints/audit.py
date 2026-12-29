@@ -46,6 +46,12 @@ def read_my_trail(
     outcome: AuditOutcome | None = Query(
         default=None, description="Restrict to successes or to refusals."
     ),
+    days: int | None = Query(
+        default=None,
+        ge=1,
+        le=MAX_WINDOW_DAYS,
+        description="Only entries from the last N days.",
+    ),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> AuditPage:
@@ -70,12 +76,15 @@ def read_my_trail(
     `action` and `outcome` narrow the trail the same way they do for the
     administrator's search, so an owner can ask "show me only the refused
     sign-ins". They narrow within the plan's window and never widen it.
+    `days` does the same for time: asking for more than the plan allows
+    is answered with the plan's window, not an error and not extra history.
     """
     history_days = entitlements_for(current_user).audit_history_days
+    # The shorter of the plan's window and the requested one; either may be
+    # absent (unlimited history, or no `days` asked for).
+    windows = [d for d in (history_days, days) if d is not None]
     since = (
-        datetime.now(UTC) - timedelta(days=history_days)
-        if history_days is not None
-        else None
+        datetime.now(UTC) - timedelta(days=min(windows)) if windows else None
     )
 
     filters = {
